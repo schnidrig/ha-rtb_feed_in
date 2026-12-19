@@ -1,0 +1,67 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "RTB feed-in tariff",
+        "description": "From 2027 RTB pays the quarter-hourly day-ahead spot price for solar power fed into its grid. The prices come from RTB's public price page on dynamische-stromtarife.ch.",
+        "data": {
+          "url": "Price page",
+          "hkn": "HKN assigned to RTB",
+          "energy_entity": "Feed-in energy meter"
+        },
+        "data_description": {
+          "url": "The embed page of the price chart. Keep the default for RTB; another energy provider on dynamische-stromtarife.ch works with its own page.",
+          "hkn": "Include the payment for the guarantees of origin (2 Rp./kWh in 2027). Only if your system is certified by Pronovo and assigns its HKN to RTB.",
+          "energy_entity": "Optional: a sensor with the total energy fed into the grid. Adds the compensation earned this quarter."
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Not an embed page address (https://…/embed/…).",
+      "cannot_connect": "The price page could not be read.",
+      "no_prices": "The price page has no prices for today."
+    },
+    "abort": {
+      "single_instance_allowed": "Already configured. Only a single configuration is possible."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "hkn": "HKN assigned to RTB",
+          "energy_entity": "Feed-in energy meter"
+        },
+        "data_description": {
+          "hkn": "Include the payment for the guarantees of origin (2 Rp./kWh in 2027).",
+          "energy_entity": "A sensor with the total energy fed into the grid. Leave empty for no compensation sensor."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "price": {
+        "name": "Feed-in price",
+        "state_attributes": {
+          "hkn": { "name": "HKN included" },
+          "tomorrow_available": { "name": "Tomorrow available" },
+          "prices": { "name": "Prices" },
+          "min_today": { "name": "Minimum today" },
+          "max_today": { "name": "Maximum today" },
+          "average_today": { "name": "Average today" }
+        }
+      },
+      "compensation_quarter": {
+        "name": "Feed-in compensation this quarter",
+        "state_attributes": {
+          "source": { "name": "Meter" },
+          "hkn": { "name": "HKN included" },
+          "energy": { "name": "Energy fed in" },
+          "unpriced_energy": { "name": "Energy waiting for a price" },
+          "average_price": { "name": "Average price" }
+        }
+      }
+    }
+  }
+}

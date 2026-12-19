@@ -1,0 +1,8 @@
+{
+  "entity": {
+    "sensor": {
+      "price": { "default": "mdi:transmission-tower-import" },
+      "compensation_quarter": { "default": "mdi:cash-plus" }
+    }
+  }
+}

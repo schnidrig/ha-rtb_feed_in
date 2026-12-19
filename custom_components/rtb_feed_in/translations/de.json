@@ -1,0 +1,67 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "RTB Rücklieferungstarif",
+        "description": "Ab 2027 vergütet die RTB eingespeisten Solarstrom zum viertelstündlichen Day-Ahead-Spotmarktpreis. Die Preise stammen von der öffentlichen Preisseite der RTB auf dynamische-stromtarife.ch.",
+        "data": {
+          "url": "Preisseite",
+          "hkn": "HKN an die RTB abgetreten",
+          "energy_entity": "Zähler der Einspeisung"
+        },
+        "data_description": {
+          "url": "Die Embed-Seite der Preisgrafik. Für die RTB den Vorschlag lassen; ein anderer Energieversorger auf dynamische-stromtarife.ch geht mit seiner eigenen Seite.",
+          "hkn": "Vergütung für die Herkunftsnachweise einrechnen (2027: 2 Rp./kWh). Nur wenn die Anlage bei Pronovo beglaubigt ist und ihre HKN an die RTB abtritt.",
+          "energy_entity": "Optional: ein Sensor mit der gesamten ins Netz eingespeisten Energie. Ergibt die Vergütung dieses Quartals."
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Keine Adresse einer Embed-Seite (https://…/embed/…).",
+      "cannot_connect": "Die Preisseite konnte nicht gelesen werden.",
+      "no_prices": "Die Preisseite hat keine Preise für heute."
+    },
+    "abort": {
+      "single_instance_allowed": "Bereits eingerichtet. Es ist nur eine Konfiguration möglich."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "hkn": "HKN an die RTB abgetreten",
+          "energy_entity": "Zähler der Einspeisung"
+        },
+        "data_description": {
+          "hkn": "Vergütung für die Herkunftsnachweise einrechnen (2027: 2 Rp./kWh).",
+          "energy_entity": "Ein Sensor mit der gesamten ins Netz eingespeisten Energie. Leer lassen für keinen Vergütungssensor."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "price": {
+        "name": "Einspeisepreis",
+        "state_attributes": {
+          "hkn": { "name": "Mit HKN" },
+          "tomorrow_available": { "name": "Morgen verfügbar" },
+          "prices": { "name": "Preise" },
+          "min_today": { "name": "Minimum heute" },
+          "max_today": { "name": "Maximum heute" },
+          "average_today": { "name": "Durchschnitt heute" }
+        }
+      },
+      "compensation_quarter": {
+        "name": "Einspeisevergütung dieses Quartal",
+        "state_attributes": {
+          "source": { "name": "Zähler" },
+          "hkn": { "name": "Mit HKN" },
+          "energy": { "name": "Eingespeiste Energie" },
+          "unpriced_energy": { "name": "Energie ohne Preis" },
+          "average_price": { "name": "Durchschnittspreis" }
+        }
+      }
+    }
+  }
+}
