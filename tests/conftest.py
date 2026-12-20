@@ -86,3 +86,18 @@ def portal(aioclient_mock: AiohttpClientMocker) -> Portal:
     fake = Portal()
     aioclient_mock.get(DEFAULT_URL, side_effect=fake.respond)
     return fake
+
+
+@pytest.fixture
+def rtb_site(aioclient_mock: AiohttpClientMocker):
+    """RTB's electricity page and its tariff files."""
+    from .tariff_data import FILE_URL, PAGE, PAGE_URL, TARIFFS
+
+    aioclient_mock.get(PAGE_URL, text=PAGE)
+    old = [t for t in TARIFFS if t["startDate"] < "2027"]
+    aioclient_mock.get(
+        "https://rtb-wildegg.ch/media/files/20250827_tariffs.json",
+        json={"dsoName": "RTB", "tariffs": old},
+    )
+    aioclient_mock.get(FILE_URL, json={"dsoName": "RTB", "tariffs": TARIFFS})
+    return aioclient_mock

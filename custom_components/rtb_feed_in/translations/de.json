@@ -30,13 +30,34 @@
       "init": {
         "data": {
           "hkn": "HKN an die RTB abgetreten",
-          "energy_entity": "Zähler der Einspeisung"
+          "energy_entity": "Zähler der Einspeisung",
+          "consumption": "Bezugspreis"
         },
         "data_description": {
           "hkn": "Vergütung für die Herkunftsnachweise einrechnen (2027: 2 Rp./kWh).",
-          "energy_entity": "Ein Sensor mit der gesamten ins Netz eingespeisten Energie. Leer lassen für keinen Vergütungssensor."
+          "energy_entity": "Ein Sensor mit der gesamten ins Netz eingespeisten Energie. Leer lassen für keinen Vergütungssensor.",
+          "consumption": "Einen Sensor mit dem Preis einer kWh aus dem Netz hinzufügen (Tarifdatei der RTB: Energie, Netznutzung, Gemeindeabgabe, MWST)."
+        }
+      },
+      "consumption": {
+        "title": "Bezugspreis",
+        "description": "Deine Tarife, wie die RTB sie in ihrer Tarifdatei veröffentlicht. Monatliche Gebühren sind nicht enthalten.",
+        "data": {
+          "energy_tariff": "Energietarif",
+          "grid_tariff": "Netznutzungstarif",
+          "municipality": "Gemeinde",
+          "vat_rate": "MWST"
+        },
+        "data_description": {
+          "energy_tariff": "Haushalte: RTB.basisstrom.",
+          "grid_tariff": "Haushalte: RTB.netznutzung D.",
+          "municipality": "Fügt die Konzessionsabgabe der Gemeinde hinzu; «-» für keine.",
+          "vat_rate": "Wird zum Preis addiert; 0 für Preise ohne MWST."
         }
       }
+    },
+    "error": {
+      "cannot_read_tariffs": "Die Tarifdateien der RTB konnten nicht gelesen werden."
     }
   },
   "entity": {
@@ -44,22 +65,76 @@
       "price": {
         "name": "Einspeisepreis",
         "state_attributes": {
-          "hkn": { "name": "Mit HKN" },
-          "tomorrow_available": { "name": "Morgen verfügbar" },
-          "prices": { "name": "Preise" },
-          "min_today": { "name": "Minimum heute" },
-          "max_today": { "name": "Maximum heute" },
-          "average_today": { "name": "Durchschnitt heute" }
+          "hkn": {
+            "name": "Mit HKN"
+          },
+          "tomorrow_available": {
+            "name": "Morgen verfügbar"
+          },
+          "prices": {
+            "name": "Preise"
+          },
+          "min_today": {
+            "name": "Minimum heute"
+          },
+          "max_today": {
+            "name": "Maximum heute"
+          },
+          "average_today": {
+            "name": "Durchschnitt heute"
+          }
         }
       },
       "compensation_quarter": {
         "name": "Einspeisevergütung dieses Quartal",
         "state_attributes": {
-          "source": { "name": "Zähler" },
-          "hkn": { "name": "Mit HKN" },
-          "energy": { "name": "Eingespeiste Energie" },
-          "unpriced_energy": { "name": "Energie ohne Preis" },
-          "average_price": { "name": "Durchschnittspreis" }
+          "source": {
+            "name": "Zähler"
+          },
+          "hkn": {
+            "name": "Mit HKN"
+          },
+          "energy": {
+            "name": "Eingespeiste Energie"
+          },
+          "unpriced_energy": {
+            "name": "Energie ohne Preis"
+          },
+          "average_price": {
+            "name": "Durchschnittspreis"
+          }
+        }
+      },
+      "consumption_price": {
+        "name": "Bezugspreis",
+        "state_attributes": {
+          "energy_tariff": {
+            "name": "Energietarif"
+          },
+          "grid_tariff": {
+            "name": "Netznutzungstarif"
+          },
+          "valid_until": {
+            "name": "Gültig bis"
+          },
+          "energy": {
+            "name": "Energie"
+          },
+          "grid": {
+            "name": "Netznutzung"
+          },
+          "levy": {
+            "name": "Gemeindeabgabe"
+          },
+          "vat_rate": {
+            "name": "MWST"
+          },
+          "prices": {
+            "name": "Preise"
+          },
+          "tariff_missing": {
+            "name": "Tarif fehlt"
+          }
         }
       }
     }

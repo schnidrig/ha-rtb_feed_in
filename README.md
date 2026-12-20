@@ -16,6 +16,7 @@ with their own chart page.
 |---|---|
 | **Feed-in price** | What a kWh fed in earns in the current 15 minutes, in CHF/kWh, excluding VAT |
 | **Feed-in compensation this quarter** | CHF earned since the start of the quarter (only if you choose a feed-in meter) |
+| **Consumption price** | What a kWh from the grid costs now, in CHF/kWh incl. VAT (optional, see below) |
 
 The price sensor's `prices` attribute lists every 15-minute slot of today and, from about 17:00, tomorrow
 (`start`, `end`, `price`); `tomorrow_available` says whether tomorrow is complete. `min_today`, `max_today` and
@@ -28,6 +29,29 @@ each quarter, as RTB pays out quarterly. Attributes: `energy` (kWh fed in this q
 Not included: the quarterly **minimum remuneration premium** (*Minimalvergütungsprämie*). For systems up to 150 kWp,
 RTB adds it after the quarter if the BFE reference market price was below the legal minimum (6 Rp./kWh up to
 30 kWp). See the tariff sheet above.
+
+## Consumption price
+
+Optionally, the integration also tells what a kWh **drawn** from the grid costs. Turn on *Consumption price* under
+**Configure** and choose your tariffs (households: *RTB.basisstrom* and *RTB.netznutzung D*), your municipality and
+the VAT rate. The **Consumption price** sensor (CHF/kWh) adds up:
+
+- the energy tariff and the grid tariff for the current time (high or low tariff, summer or winter),
+- the municipality's concession levy (Niederlenz: 0.50 Rp./kWh),
+- VAT (8.1%).
+
+The prices come from RTB's tariff file (`…_tariffs.json`, linked from its electricity pages); the integration checks
+for new files every 6 hours and switches to the next year's tariffs by itself. The attributes show the parts
+(`energy`, `grid`, `levy`, `vat_rate`), the tariffs used, `valid_until`, and today's and tomorrow's 15-minute
+prices in `prices`.
+
+For 2027 the sum equals RTB's tariff sheet (*RTB.basisstrom / RTB.netznutzung D 2027*) exactly. RTB's **2026** file
+leaves out the federal levies (Swissgrid system services, grid surcharge, electricity reserve, solidarised costs:
+3.03 Rp./kWh), so until 31 December 2026 the sensor is 3.27 Rp./kWh (with VAT) too low. Monthly fees (basic fee,
+metering) are not part of a price per kWh and are not included.
+
+**Energy dashboard:** Settings → Dashboards → Energy → Electricity grid → your grid connection → *Cost tracking* →
+*Use an entity with current price* → **Consumption price**.
 
 ## Install
 

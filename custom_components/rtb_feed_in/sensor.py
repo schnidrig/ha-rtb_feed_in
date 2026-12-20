@@ -1,4 +1,4 @@
-"""Sensors: the current feed-in price and the compensation of this quarter."""
+"""Sensors: feed-in price, compensation of this quarter, consumption price."""
 
 from __future__ import annotations
 
@@ -32,8 +32,9 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import EnergyConverter
 
 from . import RtbFeedInConfigEntry
+from .api import PortalError
 from .const import CONF_ENERGY_ENTITY, CONF_HKN, DOMAIN, KEEP, SLOT
-from .coordinator import PriceCoordinator, day_slots, slot_start
+from .coordinator import PriceCoordinator, TariffCoordinator, day_slots, slot_start
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -48,11 +49,13 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Add the sensors of a config entry."""
-    coordinator = entry.runtime_data
+    coordinator = entry.runtime_data.prices
     hkn = entry.options.get(CONF_HKN, False)
     entities: list[SensorEntity] = [FeedInPriceSensor(coordinator, hkn)]
     if source := entry.options.get(CONF_ENERGY_ENTITY):
         entities.append(QuarterCompensationSensor(coordinator, hkn, source))
+    if (tariffs := entry.runtime_data.tariffs) is not None:
+        entities.append(ConsumptionPriceSensor(tariffs))
     async_add_entities(entities)
 
 
@@ -66,7 +69,7 @@ class _Base:
 
     _attr_has_entity_name = True
 
-    def _setup(self, coordinator: PriceCoordinator, hkn: bool, key: str) -> None:
+    def _setup(self, coordinator: Any, hkn: bool, key: str) -> None:
         entry = coordinator.config_entry
         self._coordinator = coordinator
         self._hkn = hkn
@@ -305,3 +308,86 @@ class QuarterCompensationSensor(_Base, SensorEntity, RestoreEntity):
             "unpriced_energy": round(unpriced, 3),
             "average_price": round(self._value / priced, 5) if priced > 0 else None,
         }
+
+
+class ConsumptionPriceSensor(_Base, CoordinatorEntity[TariffCoordinator], SensorEntity):
+    """What a kWh drawn from the grid costs now: energy, grid, levy and VAT.
+
+    Monthly fees (basic fee, metering) are not included.
+    """
+
+    _attr_native_unit_of_measurement = PRICE_UNIT
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 4
+    _unrecorded_attributes = frozenset({"prices"})
+
+    def __init__(self, coordinator: TariffCoordinator) -> None:
+        """Set up the consumption price sensor."""
+        super().__init__(coordinator)
+        self._setup(coordinator, False, "consumption_price")
+
+    async def async_added_to_hass(self) -> None:
+        """Update at the start of every 15-minute slot."""
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            async_track_time_change(
+                self.hass, self._new_slot, minute=QUARTER_HOURS, second=0
+            )
+        )
+
+    @callback
+    def _new_slot(self, _now: datetime) -> None:
+        self.async_write_ha_state()
+
+    @property
+    def available(self) -> bool:
+        """Available as long as tariffs were read once (they change rarely)."""
+        return self.coordinator.data is not None
+
+    def _at(self, moment: datetime):
+        local = moment.astimezone(self.coordinator.tz)
+        tariff = self.coordinator.tariff(local.date())
+        if tariff is None:
+            return None, None
+        try:
+            return tariff, tariff.price(local)
+        except PortalError as err:
+            _LOGGER.warning("No consumption price: %s", err)
+            return tariff, None
+
+    @property
+    def native_value(self) -> float | None:
+        """The price now, including VAT."""
+        _, price = self._at(dt_util.utcnow())
+        return None if price is None else round(price.total, 6)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """The parts of the price and today's and tomorrow's prices."""
+        tariff, price = self._at(dt_util.utcnow())
+        if tariff is None:
+            return {"tariff_missing": True}
+        attrs: dict[str, Any] = dict(tariff.names)
+        if price is not None:
+            attrs |= {
+                "energy": price.energy,
+                "grid": price.grid,
+                "levy": price.levy,
+                "vat_rate": price.vat_rate,
+            }
+        tz = self.coordinator.tz
+        today = dt_util.now(tz).date()
+        prices = []
+        for day in (today, today + timedelta(days=1)):
+            for start in day_slots(day, tz):
+                _, p = self._at(start)
+                if p is not None:
+                    prices.append(
+                        {
+                            "start": start.astimezone(tz).isoformat(),
+                            "end": (start + SLOT).astimezone(tz).isoformat(),
+                            "price": round(p.total, 6),
+                        }
+                    )
+        attrs["prices"] = prices
+        return attrs

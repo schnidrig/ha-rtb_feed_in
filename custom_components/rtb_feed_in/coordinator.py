@@ -13,7 +13,25 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import PortalError, Price, fetch_prices
-from .const import CONF_URL, DOMAIN, KEEP, PUBLISH, RETRY, SLOT, TIME_ZONE
+from .const import (
+    CONF_ENERGY_TARIFF,
+    CONF_GRID_TARIFF,
+    CONF_MUNICIPALITY,
+    CONF_URL,
+    CONF_VAT,
+    DEFAULT_ENERGY_TARIFF,
+    DEFAULT_GRID_TARIFF,
+    DEFAULT_VAT,
+    DOMAIN,
+    KEEP,
+    PUBLISH,
+    RETRY,
+    SLOT,
+    TARIFF_PAGE,
+    TARIFF_REFRESH,
+    TIME_ZONE,
+)
+from .tariffs import ConsumptionTariff, consumption_tariff, fetch_tariffs
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -83,3 +101,39 @@ class PriceCoordinator(DataUpdateCoordinator[dict[datetime, Price]]):
             RETRY if due is None else max(due - now, timedelta(minutes=1))
         )
         return data
+
+
+class TariffCoordinator(DataUpdateCoordinator[list[dict]]):
+    """All tariffs of RTB's tariff files; the chosen ones are picked per day."""
+
+    config_entry: ConfigEntry
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        """Set up the coordinator for one config entry."""
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name=f"{DOMAIN}_tariffs",
+            update_interval=TARIFF_REFRESH,
+        )
+        self.tz = ZoneInfo(TIME_ZONE)
+        self._session = async_get_clientsession(hass)
+
+    def tariff(self, day) -> ConsumptionTariff | None:
+        """The chosen tariffs valid on a local day."""
+        options = self.config_entry.options
+        return consumption_tariff(
+            self.data or [],
+            options.get(CONF_ENERGY_TARIFF, DEFAULT_ENERGY_TARIFF),
+            options.get(CONF_GRID_TARIFF, DEFAULT_GRID_TARIFF),
+            options.get(CONF_MUNICIPALITY) or None,
+            float(options.get(CONF_VAT, DEFAULT_VAT)),
+            day,
+        )
+
+    async def _async_update_data(self) -> list[dict]:
+        try:
+            return await fetch_tariffs(self._session, TARIFF_PAGE)
+        except PortalError as err:
+            raise UpdateFailed(str(err)) from err

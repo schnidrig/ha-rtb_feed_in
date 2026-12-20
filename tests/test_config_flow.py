@@ -87,5 +87,5 @@ async def test_options_flow(hass: HomeAssistant, portal: Portal) -> None:
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
-    assert entry.options == {CONF_HKN: True}
+    assert entry.options == {CONF_HKN: True, "consumption": False}
     assert entry.state is ConfigEntryState.LOADED

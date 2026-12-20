@@ -24,3 +24,15 @@ PUBLISH = time(17, 0, 30)
 RETRY = timedelta(minutes=15)
 # Prices kept for settling energy fed in earlier (e.g. after an outage).
 KEEP = timedelta(days=2)
+
+# Consumption price: RTB's tariff files, linked from its electricity pages.
+TARIFF_PAGE = "https://rtb-wildegg.ch/de/services/moerikenwildegg/elektrizitaet"
+TARIFF_REFRESH = timedelta(hours=6)
+CONF_CONSUMPTION = "consumption"
+CONF_ENERGY_TARIFF = "energy_tariff"
+CONF_GRID_TARIFF = "grid_tariff"
+CONF_MUNICIPALITY = "municipality"
+CONF_VAT = "vat_rate"
+DEFAULT_ENERGY_TARIFF = "RTB.basisstrom"
+DEFAULT_GRID_TARIFF = "RTB.netznutzung D"
+DEFAULT_VAT = 8.1

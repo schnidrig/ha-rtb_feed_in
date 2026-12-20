@@ -159,7 +159,9 @@ async def test_waits_for_missing_price(
     assert state.attributes["unpriced_energy"] == pytest.approx(1.0)
 
     portal.price = lambda t: 0.30
-    await hass.config_entries.async_entries(DOMAIN)[0].runtime_data.async_refresh()
+    await hass.config_entries.async_entries(DOMAIN)[
+        0
+    ].runtime_data.prices.async_refresh()
     await hass.async_block_till_done()
     state = hass.states.get(EARNED)
     assert float(state.state) == pytest.approx(0.30)

@@ -30,13 +30,34 @@
       "init": {
         "data": {
           "hkn": "HKN assigned to RTB",
-          "energy_entity": "Feed-in energy meter"
+          "energy_entity": "Feed-in energy meter",
+          "consumption": "Consumption price"
         },
         "data_description": {
           "hkn": "Include the payment for the guarantees of origin (2 Rp./kWh in 2027).",
-          "energy_entity": "A sensor with the total energy fed into the grid. Leave empty for no compensation sensor."
+          "energy_entity": "A sensor with the total energy fed into the grid. Leave empty for no compensation sensor.",
+          "consumption": "Add a sensor with what a kWh from the grid costs (RTB's tariff file: energy, grid, municipal levy, VAT)."
+        }
+      },
+      "consumption": {
+        "title": "Consumption price",
+        "description": "Your tariffs as RTB publishes them in its tariff file. Monthly fees are not included.",
+        "data": {
+          "energy_tariff": "Energy tariff",
+          "grid_tariff": "Grid tariff",
+          "municipality": "Municipality",
+          "vat_rate": "VAT"
+        },
+        "data_description": {
+          "energy_tariff": "Households: RTB.basisstrom.",
+          "grid_tariff": "Households: RTB.netznutzung D.",
+          "municipality": "Adds the municipality's concession levy; \"-\" for none.",
+          "vat_rate": "Added to the price; 0 for prices without VAT."
         }
       }
+    },
+    "error": {
+      "cannot_read_tariffs": "RTB's tariff files could not be read."
     }
   },
   "entity": {
@@ -44,22 +65,76 @@
       "price": {
         "name": "Feed-in price",
         "state_attributes": {
-          "hkn": { "name": "HKN included" },
-          "tomorrow_available": { "name": "Tomorrow available" },
-          "prices": { "name": "Prices" },
-          "min_today": { "name": "Minimum today" },
-          "max_today": { "name": "Maximum today" },
-          "average_today": { "name": "Average today" }
+          "hkn": {
+            "name": "HKN included"
+          },
+          "tomorrow_available": {
+            "name": "Tomorrow available"
+          },
+          "prices": {
+            "name": "Prices"
+          },
+          "min_today": {
+            "name": "Minimum today"
+          },
+          "max_today": {
+            "name": "Maximum today"
+          },
+          "average_today": {
+            "name": "Average today"
+          }
         }
       },
       "compensation_quarter": {
         "name": "Feed-in compensation this quarter",
         "state_attributes": {
-          "source": { "name": "Meter" },
-          "hkn": { "name": "HKN included" },
-          "energy": { "name": "Energy fed in" },
-          "unpriced_energy": { "name": "Energy waiting for a price" },
-          "average_price": { "name": "Average price" }
+          "source": {
+            "name": "Meter"
+          },
+          "hkn": {
+            "name": "HKN included"
+          },
+          "energy": {
+            "name": "Energy fed in"
+          },
+          "unpriced_energy": {
+            "name": "Energy waiting for a price"
+          },
+          "average_price": {
+            "name": "Average price"
+          }
+        }
+      },
+      "consumption_price": {
+        "name": "Consumption price",
+        "state_attributes": {
+          "energy_tariff": {
+            "name": "Energy tariff"
+          },
+          "grid_tariff": {
+            "name": "Grid tariff"
+          },
+          "valid_until": {
+            "name": "Valid until"
+          },
+          "energy": {
+            "name": "Energy"
+          },
+          "grid": {
+            "name": "Grid use"
+          },
+          "levy": {
+            "name": "Municipal levy"
+          },
+          "vat_rate": {
+            "name": "VAT"
+          },
+          "prices": {
+            "name": "Prices"
+          },
+          "tariff_missing": {
+            "name": "Tariff missing"
+          }
         }
       }
     }
