@@ -417,9 +417,8 @@ class EnergyValueSensor(_QuarterValueSensor):
             identifiers={(DOMAIN, subentry.subentry_id)},
             name=subentry.title,
             entry_type=DeviceEntryType.SERVICE,
+            **({"via_device_id": main_device} if main_device else {}),
         )
-        if main_device:
-            self._attr_device_info["via_device_id"] = main_device
         self._kind = kind
         self._tariffs = tariffs
         self._start(subentry.data[CONF_METER], subentry.data.get(CONF_SUBTRACT))
