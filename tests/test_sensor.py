@@ -205,7 +205,7 @@ async def test_restores_after_restart(
                     "value": 5.0,
                     "energy": 20.0,
                     "quarter": "2027-01-01",
-                    "last": 100.0,
+                    "last": {METER: 100.0},
                     "pending": {},
                 },
             )
@@ -217,6 +217,62 @@ async def test_restores_after_restart(
     state = hass.states.get(EARNED)
     assert float(state.state) == pytest.approx(5.0 + 2 * 0.20)
     assert state.attributes["energy"] == pytest.approx(22.0)
+
+
+async def test_old_saved_reading_is_not_used(
+    hass: HomeAssistant, portal: Portal, jan5_1012
+) -> None:
+    """Before 0.2 the reading was saved without its meter; it may be another's.
+
+    Here the meter was changed from a daily counter (0.06 kWh) to the
+    utility meter's register (35000 kWh): that is not 35000 kWh fed in.
+    """
+    mock_restore_cache_with_extra_data(
+        hass,
+        [
+            (
+                State(EARNED, "5.0"),
+                {
+                    "value": 5.0,
+                    "energy": 20.0,
+                    "quarter": "2027-01-01",
+                    "last": 0.06,
+                    "pending": {},
+                },
+            )
+        ],
+    )
+    await feed(hass, 35000.0)
+    await setup(hass)
+    await feed(hass, 35001.0)
+    state = hass.states.get(EARNED)
+    assert float(state.state) == pytest.approx(5.0 + 0.20)
+    assert state.attributes["energy"] == pytest.approx(21.0)
+
+
+async def test_other_meter_starts_afresh(
+    hass: HomeAssistant, portal: Portal, jan5_1012
+) -> None:
+    """A reading saved for another meter is not taken for the new one."""
+    mock_restore_cache_with_extra_data(
+        hass,
+        [
+            (
+                State(EARNED, "5.0"),
+                {
+                    "value": 5.0,
+                    "energy": 20.0,
+                    "quarter": "2027-01-01",
+                    "last": {"sensor.old_meter": 0.06},
+                    "pending": {},
+                },
+            )
+        ],
+    )
+    await feed(hass, 35000.0)
+    await setup(hass)
+    await feed(hass, 35001.0)
+    assert hass.states.get(EARNED).attributes["energy"] == pytest.approx(21.0)
 
 
 async def test_refetches_after_publication(

@@ -110,6 +110,9 @@
           },
           "average_price": {
             "name": "Durchschnittspreis"
+          },
+          "previous_quarter": {
+            "name": "Letztes Quartal"
           }
         }
       },
@@ -144,6 +147,88 @@
             "name": "Tarif fehlt"
           }
         }
+      },
+      "energy_value": {
+        "state_attributes": {
+          "meter": {
+            "name": "Zähler"
+          },
+          "subtract": {
+            "name": "Abgezogener Zähler"
+          },
+          "price": {
+            "name": "Preis"
+          },
+          "energy": {
+            "name": "Energie"
+          },
+          "unpriced_energy": {
+            "name": "Energie ohne Preis"
+          },
+          "average_price": {
+            "name": "Durchschnittspreis"
+          },
+          "previous_quarter": {
+            "name": "Letztes Quartal"
+          }
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "energy_value": {
+      "entry_type": "Energiewert",
+      "initiate_flow": {
+        "user": "Energiewert hinzufügen"
+      },
+      "step": {
+        "user": {
+          "title": "Energiewert",
+          "description": "Rechnet aus, was die Energie eines Zählers in diesem Quartal wert ist, mit dem Preis jeder Viertelstunde. Beispiel: Eigenverbrauch = Solarproduktion minus Einspeisung, zum Bezugspreis. Die Summen beginnen jedes Quartal bei null; die des letzten Quartals bleiben in den Attributen.",
+          "data": {
+            "name": "Name",
+            "meter": "Zähler",
+            "subtract": "Abzuziehender Zähler",
+            "price": "Preis"
+          },
+          "data_description": {
+            "name": "Der Name des Sensors, z. B. «Wert Eigenverbrauch».",
+            "meter": "Ein Sensor mit der gesamten Energie (kWh, Wh oder MWh).",
+            "subtract": "Optional: seine Energie zählt negativ, z. B. der Einspeisezähler für den Eigenverbrauch.",
+            "price": "Bezugspreis: was die Energie aus dem Netz gekostet hätte. Rücklieferpreis: was sie eingespeist eingebracht hätte."
+          }
+        },
+        "reconfigure": {
+          "title": "Energiewert ändern",
+          "description": "Die Summen dieses Quartals bleiben.",
+          "data": {
+            "name": "Name",
+            "meter": "Zähler",
+            "subtract": "Abzuziehender Zähler",
+            "price": "Preis"
+          },
+          "data_description": {
+            "name": "Der Name des Sensors, z. B. «Wert Eigenverbrauch».",
+            "meter": "Ein Sensor mit der gesamten Energie (kWh, Wh oder MWh).",
+            "subtract": "Optional: seine Energie zählt negativ, z. B. der Einspeisezähler für den Eigenverbrauch.",
+            "price": "Bezugspreis: was die Energie aus dem Netz gekostet hätte. Rücklieferpreis: was sie eingespeist eingebracht hätte."
+          }
+        }
+      },
+      "error": {
+        "same_meter": "Einen anderen Zähler als oben wählen.",
+        "no_consumption_price": "Zuerst unter Konfigurieren den Bezugspreis einschalten."
+      },
+      "abort": {
+        "reconfigure_successful": "Der Energiewert wurde geändert."
+      }
+    }
+  },
+  "selector": {
+    "price": {
+      "options": {
+        "consumption": "Bezugspreis",
+        "feed_in": "Rücklieferpreis"
       }
     }
   }

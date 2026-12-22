@@ -45,3 +45,11 @@ CONF_VAT = "vat_rate"
 DEFAULT_ENERGY_TARIFF = "RTB.basisstrom"
 DEFAULT_GRID_TARIFF = "RTB.netznutzung D"
 DEFAULT_VAT = 8.1
+
+# Energy values: subentries that price a meter's energy per 15-minute slot.
+SUBENTRY_VALUE = "energy_value"
+CONF_METER = "meter"
+CONF_SUBTRACT = "subtract"
+CONF_PRICE = "price"
+PRICE_FEED_IN = "feed_in"
+PRICE_CONSUMPTION = "consumption"

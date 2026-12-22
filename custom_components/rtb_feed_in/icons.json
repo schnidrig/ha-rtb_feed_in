@@ -9,6 +9,9 @@
       },
       "consumption_price": {
         "default": "mdi:transmission-tower-export"
+      },
+      "energy_value": {
+        "default": "mdi:cash-plus"
       }
     }
   }

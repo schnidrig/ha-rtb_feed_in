@@ -110,6 +110,9 @@
           },
           "average_price": {
             "name": "Average price"
+          },
+          "previous_quarter": {
+            "name": "Last quarter"
           }
         }
       },
@@ -144,6 +147,88 @@
             "name": "Tariff missing"
           }
         }
+      },
+      "energy_value": {
+        "state_attributes": {
+          "meter": {
+            "name": "Meter"
+          },
+          "subtract": {
+            "name": "Subtracted meter"
+          },
+          "price": {
+            "name": "Price"
+          },
+          "energy": {
+            "name": "Energy"
+          },
+          "unpriced_energy": {
+            "name": "Energy waiting for a price"
+          },
+          "average_price": {
+            "name": "Average price"
+          },
+          "previous_quarter": {
+            "name": "Last quarter"
+          }
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "energy_value": {
+      "entry_type": "Energy value",
+      "initiate_flow": {
+        "user": "Add energy value"
+      },
+      "step": {
+        "user": {
+          "title": "Energy value",
+          "description": "Adds up what a meter's energy is worth this quarter, priced per 15 minutes. Example: self-consumption = solar production minus feed-in, at the consumption price. The totals start from zero each quarter; the last quarter's stay in the attributes.",
+          "data": {
+            "name": "Name",
+            "meter": "Meter",
+            "subtract": "Meter to subtract",
+            "price": "Price"
+          },
+          "data_description": {
+            "name": "The sensor's name, e.g. \"Self-consumption value\".",
+            "meter": "A sensor with the total energy (kWh, Wh or MWh).",
+            "subtract": "Optional: its energy counts negative, e.g. the feed-in meter for self-consumption.",
+            "price": "Consumption price: what the energy would have cost from the grid. Feed-in price: what it would have earned fed in."
+          }
+        },
+        "reconfigure": {
+          "title": "Change energy value",
+          "description": "The totals of this quarter stay.",
+          "data": {
+            "name": "Name",
+            "meter": "Meter",
+            "subtract": "Meter to subtract",
+            "price": "Price"
+          },
+          "data_description": {
+            "name": "The sensor's name, e.g. \"Self-consumption value\".",
+            "meter": "A sensor with the total energy (kWh, Wh or MWh).",
+            "subtract": "Optional: its energy counts negative, e.g. the feed-in meter for self-consumption.",
+            "price": "Consumption price: what the energy would have cost from the grid. Feed-in price: what it would have earned fed in."
+          }
+        }
+      },
+      "error": {
+        "same_meter": "Choose a different meter than the one above.",
+        "no_consumption_price": "Turn on the consumption price under Configure first."
+      },
+      "abort": {
+        "reconfigure_successful": "The energy value was changed."
+      }
+    }
+  },
+  "selector": {
+    "price": {
+      "options": {
+        "consumption": "Consumption price",
+        "feed_in": "Feed-in price"
       }
     }
   }

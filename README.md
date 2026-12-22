@@ -53,6 +53,39 @@ metering) are not part of a price per kWh and are not included.
 **Energy dashboard:** Settings → Dashboards → Energy → Electricity grid → your grid connection → *Cost tracking* →
 *Use an entity with current price* → **Consumption price**.
 
+## Energy values
+
+From 2027 a kWh is worth something different every 15 minutes, so what your solar system earns or saves in a
+quarter can no longer be worked out from quarterly totals and one price. **Energy values** do it in Home Assistant:
+each one takes an energy meter, prices every increase at the 15-minute slot it happened in, and adds it up for the
+quarter.
+
+Add one under Settings → Devices & services → **RTB Feed-in Tariff** → **Add energy value**:
+
+- **Name**: the sensor's name.
+- **Meter**: a sensor with the total energy (kWh, Wh or MWh).
+- **Meter to subtract** (optional): its energy counts negative.
+- **Price**: the **consumption price** (what the energy would have cost from the grid; needs *Consumption price*
+  turned on) or the **feed-in price** (what it would have earned fed in).
+
+Examples:
+
+| Energy value | Meter | Subtract | Price |
+|---|---|---|---|
+| What self-consumption saved | solar production | feed-in | consumption |
+| What self-consumption would have earned fed in | solar production | feed-in | feed-in |
+| Battery: what charging gave up | battery charged | | feed-in |
+| Battery: what discharging saved | battery discharged | | consumption |
+| Wallbox at grid prices | wallbox | | consumption |
+| Grid cost | grid import | | consumption |
+
+A reading that is a little lower than the one before (meter readers sometimes step back a few Wh) is ignored; a
+drop of more than 10%, like a daily counter going back to zero, counts as a meter reset.
+
+The sensor is in CHF and starts from zero each quarter. Its attributes give the `energy` of the quarter, the
+`average_price`, and `previous_quarter` with the last quarter's totals, so you can still read them after the quarter
+has ended. The feed-in compensation sensor keeps `previous_quarter` too.
+
 ## Install
 
 **HACS:** HACS → ⋮ → Custom repositories → `https://github.com/schnidrig/ha-rtb_feed_in`, type *Integration*.

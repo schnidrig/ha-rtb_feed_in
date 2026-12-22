@@ -12,8 +12,11 @@ from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
+    ConfigSubentryFlow,
     OptionsFlow,
+    SubentryFlowResult,
 )
+from homeassistant.const import CONF_NAME
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -28,7 +31,10 @@ from .const import (
     CONF_ENERGY_TARIFF,
     CONF_GRID_TARIFF,
     CONF_HKN,
+    CONF_METER,
     CONF_MUNICIPALITY,
+    CONF_PRICE,
+    CONF_SUBTRACT,
     CONF_URL,
     CONF_VAT,
     DEFAULT_ENERGY_TARIFF,
@@ -37,6 +43,9 @@ from .const import (
     DEFAULT_VAT,
     DOMAIN,
     METERING_CODES,
+    PRICE_CONSUMPTION,
+    PRICE_FEED_IN,
+    SUBENTRY_VALUE,
     TARIFF_PAGE,
     TIME_ZONE,
 )
@@ -132,6 +141,14 @@ class RtbFeedInConfigFlow(ConfigFlow, domain=DOMAIN):
             }
         ).extend(_options_schema(user_input or {}).schema)
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+
+    @classmethod
+    @callback
+    def async_get_supported_subentry_types(
+        cls, config_entry: ConfigEntry
+    ) -> dict[str, type[ConfigSubentryFlow]]:
+        """Energy values are subentries."""
+        return {SUBENTRY_VALUE: EnergyValueFlow}
 
     @staticmethod
     @callback
@@ -237,3 +254,74 @@ class RtbFeedInOptionsFlow(OptionsFlow):
             }
         )
         return self.async_show_form(step_id="consumption", data_schema=schema)
+
+
+def _energy_meter() -> selector.EntitySelector:
+    return selector.EntitySelector(
+        selector.EntitySelectorConfig(
+            domain="sensor", device_class=SensorDeviceClass.ENERGY
+        )
+    )
+
+
+class EnergyValueFlow(ConfigSubentryFlow):
+    """Add or change an energy value: a meter priced per 15 minutes."""
+
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Name, meters and price of a new energy value."""
+        return await self._form("user", user_input, {})
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Change an energy value; its totals stay."""
+        subentry = self._get_reconfigure_subentry()
+        current = {CONF_NAME: subentry.title, **subentry.data}
+        return await self._form("reconfigure", user_input, current)
+
+    async def _form(
+        self, step: str, user_input: dict[str, Any] | None, current: dict[str, Any]
+    ) -> SubentryFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            data = {k: v for k, v in user_input.items() if v not in (None, "")}
+            entry = self._get_entry()
+            if data.get(CONF_SUBTRACT) == data[CONF_METER]:
+                errors[CONF_SUBTRACT] = "same_meter"
+            consumption = entry.options.get(CONF_CONSUMPTION)
+            if data[CONF_PRICE] == PRICE_CONSUMPTION and not consumption:
+                errors[CONF_PRICE] = "no_consumption_price"
+            if not errors:
+                title = data.pop(CONF_NAME).strip()
+                if step == "user":
+                    return self.async_create_entry(title=title, data=data)
+                return self.async_update_and_abort(
+                    entry, self._get_reconfigure_subentry(), title=title, data=data
+                )
+            current = user_input
+        meter = current.get(CONF_METER)
+        subtract = current.get(CONF_SUBTRACT)
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_NAME, default=current.get(CONF_NAME, "")): str,
+                vol.Required(
+                    CONF_METER,
+                    description={"suggested_value": meter} if meter else None,
+                ): _energy_meter(),
+                vol.Optional(
+                    CONF_SUBTRACT,
+                    description={"suggested_value": subtract} if subtract else None,
+                ): _energy_meter(),
+                vol.Required(
+                    CONF_PRICE, default=current.get(CONF_PRICE, PRICE_CONSUMPTION)
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=[PRICE_CONSUMPTION, PRICE_FEED_IN],
+                        translation_key=CONF_PRICE,
+                    )
+                ),
+            }
+        )
+        return self.async_show_form(step_id=step, data_schema=schema, errors=errors)
