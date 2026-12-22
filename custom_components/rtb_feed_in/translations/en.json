@@ -3,23 +3,26 @@
     "step": {
       "user": {
         "title": "RTB feed-in tariff",
-        "description": "From 2027 RTB pays the quarter-hourly day-ahead spot price for solar power fed into its grid. The prices come from RTB's public price page on dynamische-stromtarife.ch.",
+        "description": "From 2027 RTB pays the quarter-hourly day-ahead spot price for solar power fed into its grid. The prices come from RTB's public price page on dynamische-stromtarife.ch, or from RTB's price API if you have a token from RTB.",
         "data": {
           "url": "Price page",
           "hkn": "HKN assigned to RTB",
+          "api_token": "API token (optional)",
           "energy_entity": "Feed-in energy meter"
         },
         "data_description": {
           "url": "The embed page of the price chart. Keep the default for RTB; another energy provider on dynamische-stromtarife.ch works with its own page.",
           "hkn": "Include the payment for the guarantees of origin (2 Rp./kWh in 2027). Only if your system is certified by Pronovo and assigns its HKN to RTB.",
+          "api_token": "Only if RTB gave you access to its price API. RTB has one token for the tariff with HKN and one without: enter the one that matches the HKN setting. Empty: the public price page is used.",
           "energy_entity": "Optional: a sensor with the total energy fed into the grid. Adds the compensation earned this quarter."
         }
       }
     },
     "error": {
       "invalid_url": "Not an embed page address (https://…/embed/…).",
-      "cannot_connect": "The price page could not be read.",
-      "no_prices": "The price page has no prices for today."
+      "cannot_connect": "The prices could not be read.",
+      "no_prices": "There are no prices for today.",
+      "invalid_token": "RTB's price API refused this token for the chosen HKN setting. RTB has one token with HKN and one without."
     },
     "abort": {
       "single_instance_allowed": "Already configured. Only a single configuration is possible."
@@ -30,11 +33,13 @@
       "init": {
         "data": {
           "hkn": "HKN assigned to RTB",
+          "api_token": "API token (optional)",
           "energy_entity": "Feed-in energy meter",
           "consumption": "Consumption price"
         },
         "data_description": {
           "hkn": "Include the payment for the guarantees of origin (2 Rp./kWh in 2027).",
+          "api_token": "Only if RTB gave you access to its price API. RTB has one token for the tariff with HKN and one without: enter the one that matches the HKN setting. Empty: the public price page is used.",
           "energy_entity": "A sensor with the total energy fed into the grid. Leave empty for no compensation sensor.",
           "consumption": "Add a sensor with what a kWh from the grid costs (RTB's tariff file: energy, grid, municipal levy, VAT)."
         }
@@ -57,7 +62,10 @@
       }
     },
     "error": {
-      "cannot_read_tariffs": "RTB's tariff files could not be read."
+      "cannot_read_tariffs": "RTB's tariff files could not be read.",
+      "invalid_token": "RTB's price API refused this token for the chosen HKN setting. RTB has one token with HKN and one without.",
+      "cannot_connect": "The prices could not be read.",
+      "no_prices": "There are no prices for today."
     }
   },
   "entity": {

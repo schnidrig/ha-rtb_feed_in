@@ -3,23 +3,26 @@
     "step": {
       "user": {
         "title": "RTB Rücklieferungstarif",
-        "description": "Ab 2027 vergütet die RTB eingespeisten Solarstrom zum viertelstündlichen Day-Ahead-Spotmarktpreis. Die Preise stammen von der öffentlichen Preisseite der RTB auf dynamische-stromtarife.ch.",
+        "description": "Ab 2027 vergütet die RTB eingespeisten Solarstrom zum viertelstündlichen Day-Ahead-Spotmarktpreis. Die Preise stammen von der öffentlichen Preisseite der RTB auf dynamische-stromtarife.ch oder, mit einem Token der RTB, aus ihrer Preis-API.",
         "data": {
           "url": "Preisseite",
           "hkn": "HKN an die RTB abgetreten",
+          "api_token": "API-Token (optional)",
           "energy_entity": "Zähler der Einspeisung"
         },
         "data_description": {
           "url": "Die Embed-Seite der Preisgrafik. Für die RTB den Vorschlag lassen; ein anderer Energieversorger auf dynamische-stromtarife.ch geht mit seiner eigenen Seite.",
           "hkn": "Vergütung für die Herkunftsnachweise einrechnen (2027: 2 Rp./kWh). Nur wenn die Anlage bei Pronovo beglaubigt ist und ihre HKN an die RTB abtritt.",
+          "api_token": "Nur wenn Ihnen die RTB Zugang zu ihrer Preis-API gegeben hat. Die RTB hat ein Token für den Tarif mit HKN und eines ohne: das zur HKN-Einstellung passende eingeben. Leer: die öffentliche Preisseite wird verwendet.",
           "energy_entity": "Optional: ein Sensor mit der gesamten ins Netz eingespeisten Energie. Ergibt die Vergütung dieses Quartals."
         }
       }
     },
     "error": {
       "invalid_url": "Keine Adresse einer Embed-Seite (https://…/embed/…).",
-      "cannot_connect": "Die Preisseite konnte nicht gelesen werden.",
-      "no_prices": "Die Preisseite hat keine Preise für heute."
+      "cannot_connect": "Die Preise konnten nicht gelesen werden.",
+      "no_prices": "Es gibt keine Preise für heute.",
+      "invalid_token": "Die Preis-API der RTB hat dieses Token für die gewählte HKN-Einstellung abgelehnt. Die RTB hat ein Token mit HKN und eines ohne."
     },
     "abort": {
       "single_instance_allowed": "Bereits eingerichtet. Es ist nur eine Konfiguration möglich."
@@ -30,11 +33,13 @@
       "init": {
         "data": {
           "hkn": "HKN an die RTB abgetreten",
+          "api_token": "API-Token (optional)",
           "energy_entity": "Zähler der Einspeisung",
           "consumption": "Bezugspreis"
         },
         "data_description": {
           "hkn": "Vergütung für die Herkunftsnachweise einrechnen (2027: 2 Rp./kWh).",
+          "api_token": "Nur wenn Ihnen die RTB Zugang zu ihrer Preis-API gegeben hat. Die RTB hat ein Token für den Tarif mit HKN und eines ohne: das zur HKN-Einstellung passende eingeben. Leer: die öffentliche Preisseite wird verwendet.",
           "energy_entity": "Ein Sensor mit der gesamten ins Netz eingespeisten Energie. Leer lassen für keinen Vergütungssensor.",
           "consumption": "Einen Sensor mit dem Preis einer kWh aus dem Netz hinzufügen (Tarifdatei der RTB: Energie, Netznutzung, Gemeindeabgabe, MWST)."
         }
@@ -57,7 +62,10 @@
       }
     },
     "error": {
-      "cannot_read_tariffs": "Die Tarifdateien der RTB konnten nicht gelesen werden."
+      "cannot_read_tariffs": "Die Tarifdateien der RTB konnten nicht gelesen werden.",
+      "invalid_token": "Die Preis-API der RTB hat dieses Token für die gewählte HKN-Einstellung abgelehnt. Die RTB hat ein Token mit HKN und eines ohne.",
+      "cannot_connect": "Die Preise konnten nicht gelesen werden.",
+      "no_prices": "Es gibt keine Preise für heute."
     }
   },
   "entity": {

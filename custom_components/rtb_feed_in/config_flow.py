@@ -14,13 +14,15 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     OptionsFlow,
 )
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
 
-from .api import PortalError, embed_url, fetch_prices
+from .api import PortalError, TokenError, embed_url, fetch_api_prices, fetch_prices
 from .const import (
+    API_URL,
+    CONF_API_TOKEN,
     CONF_CONSUMPTION,
     CONF_ENERGY_ENTITY,
     CONF_ENERGY_TARIFF,
@@ -34,6 +36,7 @@ from .const import (
     DEFAULT_URL,
     DEFAULT_VAT,
     DOMAIN,
+    METERING_CODES,
     TARIFF_PAGE,
     TIME_ZONE,
 )
@@ -44,9 +47,16 @@ NO_MUNICIPALITY = "-"
 
 def _options_schema(options: dict[str, Any]) -> vol.Schema:
     energy = options.get(CONF_ENERGY_ENTITY)
+    token = options.get(CONF_API_TOKEN)
     return vol.Schema(
         {
             vol.Required(CONF_HKN, default=options.get(CONF_HKN, False)): bool,
+            vol.Optional(
+                CONF_API_TOKEN,
+                description={"suggested_value": token} if token else None,
+            ): selector.TextSelector(
+                selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+            ),
             vol.Optional(
                 CONF_ENERGY_ENTITY,
                 description={"suggested_value": energy} if energy else None,
@@ -57,6 +67,35 @@ def _options_schema(options: dict[str, Any]) -> vol.Schema:
             ),
         }
     )
+
+
+def _clean(user_input: dict[str, Any]) -> dict[str, Any]:
+    """The input without an empty API token."""
+    data = dict(user_input)
+    token = str(data.pop(CONF_API_TOKEN, "") or "").strip()
+    if token:
+        data[CONF_API_TOKEN] = token
+    return data
+
+
+async def _check_prices(
+    hass: HomeAssistant, url: str, options: dict[str, Any]
+) -> dict[str, str]:
+    """Errors for the form if today's prices cannot be read with these settings."""
+    tz = ZoneInfo(TIME_ZONE)
+    session = async_get_clientsession(hass)
+    today = dt_util.now(tz).date()
+    try:
+        if token := options.get(CONF_API_TOKEN):
+            code = METERING_CODES[options.get(CONF_HKN, False)]
+            prices = await fetch_api_prices(session, API_URL, token, code, today, tz)
+        else:
+            prices = await fetch_prices(session, url, today, tz)
+    except TokenError:
+        return {CONF_API_TOKEN: "invalid_token"}
+    except PortalError:
+        return {"base": "cannot_connect"}
+    return {} if prices else {"base": "no_prices"}
 
 
 class RtbFeedInConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -70,26 +109,15 @@ class RtbFeedInConfigFlow(ConfigFlow, domain=DOMAIN):
         """Ask for the price page, the HKN choice and the feed-in meter."""
         errors: dict[str, str] = {}
         if user_input is not None:
+            user_input = _clean(user_input)
+            options = {k: v for k, v in user_input.items() if k != CONF_URL}
             try:
                 url = embed_url(user_input[CONF_URL])
             except ValueError:
                 errors[CONF_URL] = "invalid_url"
             else:
-                tz = ZoneInfo(TIME_ZONE)
-                try:
-                    prices = await fetch_prices(
-                        async_get_clientsession(self.hass),
-                        url,
-                        dt_util.now(tz).date(),
-                        tz,
-                    )
-                except PortalError:
-                    errors["base"] = "cannot_connect"
-                else:
-                    if not prices:
-                        errors["base"] = "no_prices"
+                errors = await _check_prices(self.hass, url, options)
             if not errors:
-                options = {k: v for k, v in user_input.items() if k != CONF_URL}
                 return self.async_create_entry(
                     title="RTB feed-in tariff",
                     data={CONF_URL: url},
@@ -135,17 +163,23 @@ class RtbFeedInOptionsFlow(OptionsFlow):
         current = dict(self.config_entry.options)
         errors: dict[str, str] = {}
         if user_input is not None:
+            user_input = _clean(user_input)
             self._options = user_input
-            if not user_input.get(CONF_CONSUMPTION):
-                return self.async_create_entry(data=user_input)
-            try:
-                self._tariffs = await fetch_tariffs(
-                    async_get_clientsession(self.hass), TARIFF_PAGE
+            if user_input.get(CONF_API_TOKEN):
+                errors = await _check_prices(
+                    self.hass, self.config_entry.data[CONF_URL], user_input
                 )
-            except PortalError:
-                errors["base"] = "cannot_read_tariffs"
-            else:
-                return await self.async_step_consumption()
+            if not errors and not user_input.get(CONF_CONSUMPTION):
+                return self.async_create_entry(data=user_input)
+            if not errors:
+                try:
+                    self._tariffs = await fetch_tariffs(
+                        async_get_clientsession(self.hass), TARIFF_PAGE
+                    )
+                except PortalError:
+                    errors["base"] = "cannot_read_tariffs"
+                else:
+                    return await self.async_step_consumption()
         schema = _options_schema(user_input or current).extend(
             {
                 vol.Required(

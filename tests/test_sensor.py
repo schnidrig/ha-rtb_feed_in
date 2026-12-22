@@ -11,16 +11,18 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.rtb_feed_in.const import (
+    CONF_API_TOKEN,
     CONF_ENERGY_ENTITY,
     CONF_HKN,
     CONF_URL,
     DEFAULT_URL,
     DOMAIN,
 )
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import UnitOfEnergy
 from homeassistant.core import HomeAssistant, State
 
-from .conftest import Portal
+from .conftest import TOKENS, Api, Portal
 
 PRICE = "sensor.rtb_feed_in_tariff_feed_in_price"
 EARNED = "sensor.rtb_feed_in_tariff_feed_in_compensation_this_quarter"
@@ -28,8 +30,12 @@ METER = "sensor.export"
 KWH = {"unit_of_measurement": UnitOfEnergy.KILO_WATT_HOUR}
 
 
-async def setup(hass: HomeAssistant, hkn: bool = False, meter: bool = True):
+async def setup(
+    hass: HomeAssistant, hkn: bool = False, meter: bool = True, token: bool = False
+):
     options = {CONF_HKN: hkn} | ({CONF_ENERGY_ENTITY: METER} if meter else {})
+    if token:
+        options[CONF_API_TOKEN] = TOKENS[hkn]
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="RTB feed-in tariff",
@@ -234,3 +240,30 @@ async def test_refetches_after_publication(
     await hass.async_block_till_done()
     assert len(portal.requests) == requests + 1
     assert hass.states.get(PRICE).attributes["tomorrow_available"] is True
+
+
+@pytest.mark.parametrize("hkn", [False, True])
+async def test_price_from_api(
+    hass: HomeAssistant, api: Api, jan5_1012, hkn: bool
+) -> None:
+    """With a token the price comes from the API, for today and tomorrow."""
+    await setup(hass, hkn=hkn, meter=False, token=True)
+    state = hass.states.get(PRICE)
+    assert float(state.state) == pytest.approx(0.20 + 0.02 * hkn)
+    assert state.attributes["hkn"] is hkn
+    assert len(state.attributes["prices"]) == 192
+    assert api.requests[0]["start_timestamp"] == "2027-01-05T00:00:00+01:00"
+    assert api.requests[0]["end_timestamp"] == "2027-01-07T00:00:00+01:00"
+
+
+async def test_token_refused_later(
+    hass: HomeAssistant, api: Api, jan5_1012, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A refused token makes setup retry, and the log says what to check."""
+    entry = await setup(hass, meter=False, token=True)
+    hass.config_entries.async_update_entry(
+        entry, options=entry.options | {CONF_API_TOKEN: "revoked"}
+    )
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert "check the API token under Configure" in caplog.text

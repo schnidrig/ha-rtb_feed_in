@@ -12,10 +12,13 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import PortalError, Price, fetch_prices
+from .api import PortalError, Price, TokenError, fetch_api_prices, fetch_prices
 from .const import (
+    API_URL,
+    CONF_API_TOKEN,
     CONF_ENERGY_TARIFF,
     CONF_GRID_TARIFF,
+    CONF_HKN,
     CONF_MUNICIPALITY,
     CONF_URL,
     CONF_VAT,
@@ -24,6 +27,7 @@ from .const import (
     DEFAULT_VAT,
     DOMAIN,
     KEEP,
+    METERING_CODES,
     PUBLISH,
     RETRY,
     SLOT,
@@ -82,10 +86,27 @@ class PriceCoordinator(DataUpdateCoordinator[dict[datetime, Price]]):
 
     async def _async_update_data(self) -> dict[datetime, Price]:
         now = dt_util.now(self.tz)
+        options = self.config_entry.options
         try:
-            fresh = await fetch_prices(
-                self._session, self.config_entry.data[CONF_URL], now.date(), self.tz
-            )
+            if token := options.get(CONF_API_TOKEN):
+                fresh = await fetch_api_prices(
+                    self._session,
+                    API_URL,
+                    token,
+                    METERING_CODES[options.get(CONF_HKN, False)],
+                    now.date(),
+                    self.tz,
+                )
+            else:
+                fresh = await fetch_prices(
+                    self._session, self.config_entry.data[CONF_URL], now.date(), self.tz
+                )
+        except TokenError as err:
+            self.update_interval = RETRY
+            raise UpdateFailed(
+                f"{err}: check the API token under Configure (it must match the HKN "
+                "setting) or remove it to use the public price page"
+            ) from err
         except PortalError as err:
             self.update_interval = RETRY
             raise UpdateFailed(str(err)) from err

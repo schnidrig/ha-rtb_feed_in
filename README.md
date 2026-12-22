@@ -7,8 +7,8 @@ into its grid at the **quarter-hourly day-ahead spot price** for Switzerland
 and optionally adds up what your feed-in earns each quarter.
 
 Unofficial: not made or supported by RTB. The prices come from RTB's public price chart on
-[dynamische-stromtarife.ch](https://portal.dynamische-stromtarife.ch). Other energy providers on that portal work too,
-with their own chart page.
+[dynamische-stromtarife.ch](https://portal.dynamische-stromtarife.ch), or from RTB's price API if RTB has given you a
+token (see [API token](#api-token)). Other energy providers on that portal work too, with their own chart page.
 
 ## What you get
 
@@ -68,10 +68,11 @@ Settings → Devices & services → Add integration → **RTB Feed-in Tariff**.
 - **Price page**: keep the default for RTB.
 - **HKN assigned to RTB**: switch on if your system is certified by Pronovo and its guarantees of origin go to RTB
   (standing order). RTB then pays 2 Rp./kWh more in 2027, and the price includes it.
+- **API token** (optional): leave empty to use the public price page; see [API token](#api-token).
 - **Feed-in energy meter** (optional): a sensor with the total energy fed into the grid (kWh, Wh or MWh), for
   example from your inverter or smart meter. It adds the compensation sensor.
 
-HKN and meter can be changed later under **Configure**.
+HKN, API token and meter can be changed later under **Configure**.
 
 **Energy dashboard:** Settings → Dashboards → Energy → Electricity grid → your return to grid → *Use an entity with
 current price* → **Feed-in price**. Home Assistant then computes the compensation itself, by day, week and month.
@@ -100,11 +101,26 @@ series:
       return entity.attributes.prices.map((p) => [new Date(p.start).getTime(), p.price]);
 ```
 
+## API token
+
+RTB also publishes the feed-in prices through an API (the
+[Innostrom API v3](https://portal.dynamische-stromtarife.ch/docs/apiv3) of dynamische-stromtarife.ch). Customers in
+the RTB grid get access on request from RTB. The prices are the same as on the public page; the API is just the more
+stable way to get them, as it does not depend on the layout of a web page.
+
+RTB hands out **two tokens**: one for *RTB.stromproduktion (mit HKN)* and one for *RTB.stromproduktion (ohne HKN)*.
+Enter the one that matches your **HKN** setting; the setup checks it and says so if it does not fit. When you change
+the HKN setting later, change the token with it. Clear the field to go back to the public page.
+
+The token is for you as an RTB customer: RTB does not allow passing it, or the prices from the API, on to anyone
+outside its grid. Do not post it in issues or forum threads.
+
 ## How it fetches
 
 One request per day after 17:00, when tomorrow's prices appear; until they are complete it tries every 15 minutes.
-The price page is a web page, not an API: if its layout changes, the integration logs an error and the price sensor
-becomes unknown until it is updated.
+Without a token the prices come from a web page, not an API: if its layout changes, the integration logs an error
+and the price sensor becomes unknown until it is updated. With a token, a refused token is logged and the
+integration retries until it is fixed under **Configure**.
 
 ## Development
 

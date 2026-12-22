@@ -11,7 +11,16 @@ DEFAULT_URL = (
     "RzzlqZ8MSFsxQ8m5nEN8zbIg7NlAv-352pHfZTa3Kws"
 )
 
+# RTB's price API (Innostrom API v3). It needs a token that RTB gives its customers
+# on request; each token works for one metering point: the tariff with or without HKN.
+API_URL = "https://portal.dynamische-stromtarife.ch/api/v3/customerTariffs"
+METERING_CODES = {
+    True: "CH000000RTBSTROMPRODUKTIONINKLHKN",
+    False: "CH000000RTBSTROMPRODUKTIONOHNEHKN",
+}
+
 CONF_URL = "url"
+CONF_API_TOKEN = "api_token"
 CONF_HKN = "hkn"
 CONF_ENERGY_ENTITY = "energy_entity"
 
