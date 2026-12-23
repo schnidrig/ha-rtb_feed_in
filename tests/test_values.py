@@ -1,12 +1,13 @@
 """Energy values: meters priced per 15 minutes, added up per quarter."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from freezegun.api import FrozenDateTimeFactory
 import pytest
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
+    mock_restore_cache_with_extra_data,
 )
 
 from custom_components.rtb_feed_in.const import (
@@ -22,9 +23,10 @@ from custom_components.rtb_feed_in.const import (
     PRICE_FEED_IN,
     SUBENTRY_VALUE,
 )
+from custom_components.rtb_feed_in.sensor import spread
 from homeassistant.config_entries import ConfigSubentryData
 from homeassistant.const import CONF_NAME, UnitOfEnergy
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, State
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
@@ -226,3 +228,78 @@ async def test_small_step_back_is_noise(
     await meters(hass, 0.2, 0.0)  # reset, then counting from zero
     await meters(hass, 0.7, 0.0)
     assert hass.states.get(SELF).attributes["energy"] == pytest.approx(2.0)
+
+
+async def test_energy_after_an_outage_is_spread(
+    hass: HomeAssistant, portal: Portal, freezer: FrozenDateTimeFactory
+) -> None:
+    """A meter away from 09:10 to 10:40 local: its 3 kWh spread over 90 minutes."""
+    freezer.move_to(datetime(2027, 1, 11, 8, 5, tzinfo=UTC))  # 09:05 local
+    await meters(hass, 10.0, 0.0)
+    await setup(
+        hass, {CONF_HKN: False}, [value("Self-consumption", PRICE_FEED_IN, None)]
+    )
+
+    freezer.move_to(datetime(2027, 1, 11, 8, 10, tzinfo=UTC))
+    hass.states.async_set(SOLAR, "unavailable", KWH)
+    await hass.async_block_till_done()
+    freezer.move_to(datetime(2027, 1, 11, 8, 30, tzinfo=UTC))
+    hass.states.async_set(SOLAR, "unknown", KWH)
+    await hass.async_block_till_done()
+    freezer.move_to(datetime(2027, 1, 11, 9, 40, tzinfo=UTC))  # 10:40 local
+    await meters(hass, 13.0, 0.0)
+
+    # 50 of the 90 minutes at 09:xx (0.19), 40 at 10:xx (0.20)
+    expected = 3 * (50 / 90 * 0.19 + 40 / 90 * 0.20)
+    state = hass.states.get(SELF)
+    assert float(state.state) == pytest.approx(expected, abs=1e-4)
+    assert state.attributes["energy"] == pytest.approx(3.0)
+
+
+async def test_outage_survives_a_restart(
+    hass: HomeAssistant, portal: Portal, freezer: FrozenDateTimeFactory
+) -> None:
+    """The time the meter went away is saved with the totals."""
+    freezer.move_to(datetime(2027, 1, 11, 9, 40, tzinfo=UTC))  # 10:40 local
+    mock_restore_cache_with_extra_data(
+        hass,
+        [
+            (
+                State(SELF, "0.0"),
+                {
+                    "value": 0.0,
+                    "energy": 0.0,
+                    "quarter": "2027-01-01",
+                    "last": {SOLAR: 10.0},
+                    "pending": {},
+                    "previous": None,
+                    "away": {SOLAR: "2027-01-11T08:10:00+00:00"},
+                },
+            )
+        ],
+    )
+    await setup(
+        hass, {CONF_HKN: False}, [value("Self-consumption", PRICE_FEED_IN, None)]
+    )
+    await meters(hass, 13.0, 0.0)
+    expected = 3 * (50 / 90 * 0.19 + 40 / 90 * 0.20)
+    assert float(hass.states.get(SELF).state) == pytest.approx(expected, abs=1e-4)
+
+
+def test_spread_shares() -> None:
+    """Shares follow the time in each slot and add up to one."""
+    start = datetime(2027, 1, 11, 8, 10, tzinfo=UTC)
+    shares = spread(start, start + timedelta(minutes=90))
+    assert [s.strftime("%H:%M") for s, _ in shares] == [
+        "08:00",
+        "08:15",
+        "08:30",
+        "08:45",
+        "09:00",
+        "09:15",
+        "09:30",
+    ]
+    assert shares[0][1] == pytest.approx(5 / 90)
+    assert shares[-1][1] == pytest.approx(10 / 90)
+    assert sum(x for _, x in shares) == pytest.approx(1)
+    assert spread(start, start) == [(datetime(2027, 1, 11, 8, 0, tzinfo=UTC), 1.0)]

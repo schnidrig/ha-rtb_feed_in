@@ -82,6 +82,10 @@ Examples:
 A reading that is a little lower than the one before (meter readers sometimes step back a few Wh) is ignored; a
 drop of more than 10%, like a daily counter going back to zero, counts as a meter reset.
 
+When a meter is unavailable for a while (a meter reader that drops off the network, for example), the energy it
+reports when it is back is spread over the 15-minute slots of the time it was away, in proportion to the time in
+each slot, instead of all landing in the slot where it arrives.
+
 The sensor is in CHF and starts from zero each quarter. Its attributes give the `energy` of the quarter, the
 `average_price`, and `previous_quarter` with the last quarter's totals, so you can still read them after the quarter
 has ended. The feed-in compensation sensor keeps `previous_quarter` too.
@@ -151,6 +155,7 @@ outside its grid. Do not post it in issues or forum threads.
 ## How it fetches
 
 One request per day after 17:00, when tomorrow's prices appear; until they are complete it tries every 15 minutes.
+After Home Assistant starts, the first request also gets yesterday's prices, for energy that a meter reports late.
 Without a token the prices come from a web page, not an API: if its layout changes, the integration logs an error
 and the price sensor becomes unknown until it is updated. With a token, a refused token is logged and the
 integration retries until it is fixed under **Configure**.

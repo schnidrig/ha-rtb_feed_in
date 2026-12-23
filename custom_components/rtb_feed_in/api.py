@@ -137,10 +137,11 @@ async def fetch_api_prices(
     metering_code: str,
     day: date,
     tz: ZoneInfo,
+    days: int = 2,
 ) -> dict[datetime, Price]:
-    """The prices of ``day`` and the day after from the API, as far as published."""
+    """The prices of ``days`` days from ``day`` from the API, as far as published."""
     start = datetime.combine(day, datetime.min.time(), tz)
-    end = datetime.combine(day + timedelta(days=2), datetime.min.time(), tz)
+    end = datetime.combine(day + timedelta(days=days), datetime.min.time(), tz)
     try:
         async with session.get(
             url,

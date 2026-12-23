@@ -308,7 +308,8 @@ async def test_price_from_api(
     assert float(state.state) == pytest.approx(0.20 + 0.02 * hkn)
     assert state.attributes["hkn"] is hkn
     assert len(state.attributes["prices"]) == 192
-    assert api.requests[0]["start_timestamp"] == "2027-01-05T00:00:00+01:00"
+    # After a start from yesterday on, for energy that arrives late.
+    assert api.requests[0]["start_timestamp"] == "2027-01-04T00:00:00+01:00"
     assert api.requests[0]["end_timestamp"] == "2027-01-07T00:00:00+01:00"
 
 
@@ -323,3 +324,13 @@ async def test_token_refused_later(
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.SETUP_RETRY
     assert "check the API token under Configure" in caplog.text
+
+
+async def test_page_from_yesterday_after_start(
+    hass: HomeAssistant, portal: Portal, jan5_1012
+) -> None:
+    """The first fetch also reads yesterday's page; later ones only today's."""
+    entry = await setup(hass, meter=False)
+    assert portal.requests == ["2027-01-04", "2027-01-05"]
+    await entry.runtime_data.prices.async_refresh()
+    assert portal.requests[2:] == ["2027-01-05"]

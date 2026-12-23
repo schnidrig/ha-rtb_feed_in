@@ -87,6 +87,9 @@ class PriceCoordinator(DataUpdateCoordinator[dict[datetime, Price]]):
     async def _async_update_data(self) -> dict[datetime, Price]:
         now = dt_util.now(self.tz)
         options = self.config_entry.options
+        # After a start, yesterday too: energy of a meter that was away over
+        # midnight is priced at yesterday's slots.
+        first = now.date() - timedelta(days=1 if self.data is None else 0)
         try:
             if token := options.get(CONF_API_TOKEN):
                 fresh = await fetch_api_prices(
@@ -94,13 +97,16 @@ class PriceCoordinator(DataUpdateCoordinator[dict[datetime, Price]]):
                     API_URL,
                     token,
                     METERING_CODES[options.get(CONF_HKN, False)],
-                    now.date(),
+                    first,
                     self.tz,
+                    days=(now.date() - first).days + 2,
                 )
             else:
-                fresh = await fetch_prices(
-                    self._session, self.config_entry.data[CONF_URL], now.date(), self.tz
-                )
+                fresh = {}
+                for day in sorted({first, now.date()}):
+                    fresh |= await fetch_prices(
+                        self._session, self.config_entry.data[CONF_URL], day, self.tz
+                    )
         except TokenError as err:
             self.update_interval = RETRY
             raise UpdateFailed(

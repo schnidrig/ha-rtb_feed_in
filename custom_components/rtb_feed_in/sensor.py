@@ -87,6 +87,26 @@ async def async_setup_entry(
             )
 
 
+def spread(start: datetime, end: datetime) -> list[tuple[datetime, float]]:
+    """The slots from ``start`` to ``end`` with each one's share of the time.
+
+    Energy that arrives at ``end`` but was used since ``start`` is split in
+    proportion to the time in each slot; without a gap it all goes to the
+    slot of ``end``.
+    """
+    total = (end - start).total_seconds()
+    if total <= 0:
+        return [(slot_start(end), 1.0)]
+    shares = []
+    slot = slot_start(start)
+    while slot < end:
+        overlap = (min(end, slot + SLOT) - max(start, slot)).total_seconds()
+        if overlap > 0:
+            shares.append((slot, overlap / total))
+        slot += SLOT
+    return shares
+
+
 def quarter_start(day: date) -> date:
     """The first day of the calendar quarter that contains ``day``."""
     return date(day.year, (day.month - 1) // 3 * 3 + 1, 1)
@@ -202,6 +222,7 @@ class _QuarterValueSensor(_Base, SensorEntity, RestoreEntity):
         self._last: dict[str, float] = {}
         self._pending: dict[datetime, float] = {}
         self._previous: dict[str, Any] | None = None
+        self._away: dict[str, datetime] = {}
 
     def _slot_price(self, slot: datetime) -> float | None:
         """The price of a slot (UTC start), or None if not known yet."""
@@ -247,6 +268,11 @@ class _QuarterValueSensor(_Base, SensorEntity, RestoreEntity):
                 for s, kwh in data["pending"].items()
             }
             self._previous = data.get("previous")
+            self._away = {
+                s: datetime.fromisoformat(t)
+                for s, t in (data.get("away") or {}).items()
+                if s in self._signs
+            }
         except (KeyError, TypeError, ValueError):
             _LOGGER.warning("Could not restore the totals of %s", self.entity_id)
 
@@ -261,6 +287,7 @@ class _QuarterValueSensor(_Base, SensorEntity, RestoreEntity):
                 "last": self._last,
                 "pending": {s.isoformat(): k for s, k in self._pending.items()},
                 "previous": self._previous,
+                "away": {s: t.isoformat() for s, t in self._away.items()},
             }
         )
 
@@ -303,9 +330,15 @@ class _QuarterValueSensor(_Base, SensorEntity, RestoreEntity):
     @callback
     def _source_changed(self, event: Event[EventStateChangedData]) -> None:
         new = event.data["new_state"]
-        if new is None or (kwh := self._kwh(new)) is None:
+        if new is None:
             return
         source = event.data["entity_id"]
+        if (kwh := self._kwh(new)) is None:
+            # The meter is away: what it counts meanwhile arrives in one step
+            # when it is back, and is spread over the time it was away.
+            self._away.setdefault(source, new.last_updated)
+            return
+        away = self._away.pop(source, None)
         last = self._last.get(source)
         if last is not None and last * RESET_SHARE <= kwh < last:
             return  # a reading a little lower: noise, the meter goes on from last
@@ -314,8 +347,8 @@ class _QuarterValueSensor(_Base, SensorEntity, RestoreEntity):
             return  # first reading, no change, or the meter was reset
         self._roll(dt_util.now(self._coordinator.tz).date())
         delta = (kwh - last) * self._signs[source]
-        slot = slot_start(new.last_updated)
-        self._pending[slot] = self._pending.get(slot, 0.0) + delta
+        for slot, share in spread(away or new.last_updated, new.last_updated):
+            self._pending[slot] = self._pending.get(slot, 0.0) + delta * share
         self._energy += delta
         self._settle()
         self.async_write_ha_state()
