@@ -137,6 +137,13 @@ def _applies(entry: dict, moment: datetime) -> bool:
     return start <= now and (end is None or now < end)
 
 
+def _applies_on_day(entry: dict, moment: datetime) -> bool:
+    if (months := entry.get("months")) and _MONTHS[moment.month - 1] not in months:
+        return False
+    days = entry.get("weekdays")
+    return not days or _DAYS[moment.weekday()] in days
+
+
 def energy_price(entries: list[dict], moment: datetime) -> float:
     """The CHF/kWh of the entry that applies at local ``moment``."""
     for entry in entries:
@@ -194,6 +201,15 @@ class ConsumptionTariff:
             energy_price(self.levy, moment) if self.levy else 0.0,
             self.vat_rate,
         )
+
+    def high_tariff(self, moment: datetime) -> bool:
+        """Whether the grid tariff is in its high tariff (HT) at local ``moment``.
+
+        HT is any time the grid price is above the lowest price of that day.
+        """
+        entries = self.grid["prices"]["energy"]
+        today = [float(e["price"]) for e in entries if _applies_on_day(e, moment)]
+        return bool(today) and energy_price(entries, moment) > min(today)
 
     @property
     def names(self) -> dict[str, Any]:

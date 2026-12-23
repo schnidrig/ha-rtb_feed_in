@@ -53,3 +53,12 @@ CONF_SUBTRACT = "subtract"
 CONF_PRICE = "price"
 PRICE_FEED_IN = "feed_in"
 PRICE_CONSUMPTION = "consumption"
+
+# Meters with fallback: a main meter, and a backup that counts while it is away.
+SUBENTRY_FALLBACK = "fallback_meter"
+CONF_MAIN = "main"
+CONF_BACKUP = "backup"
+CONF_TARIFF = "tariff"
+TARIFF_ALL = "all"
+TARIFF_HIGH = "high"
+TARIFF_LOW = "low"

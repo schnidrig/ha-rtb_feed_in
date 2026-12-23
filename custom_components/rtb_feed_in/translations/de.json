@@ -172,6 +172,25 @@
             "name": "Letztes Quartal"
           }
         }
+      },
+      "fallback_meter": {
+        "state_attributes": {
+          "main": {
+            "name": "Hauptzähler"
+          },
+          "backup": {
+            "name": "Ersatzzähler"
+          },
+          "tariff": {
+            "name": "Tarif"
+          },
+          "backup_active": {
+            "name": "Ersatz aktiv"
+          },
+          "from_backup": {
+            "name": "Vom Ersatz"
+          }
+        }
       }
     }
   },
@@ -222,6 +241,52 @@
       "abort": {
         "reconfigure_successful": "Der Energiewert wurde geändert."
       }
+    },
+    "fallback_meter": {
+      "entry_type": "Zähler mit Ersatz",
+      "initiate_flow": {
+        "user": "Zähler mit Ersatz hinzufügen"
+      },
+      "step": {
+        "user": {
+          "title": "Zähler mit Ersatz",
+          "data": {
+            "name": "Name",
+            "main": "Hauptzähler",
+            "backup": "Ersatzzähler",
+            "tariff": "Tarif"
+          },
+          "data_description": {
+            "name": "Der Name des Sensors, z. B. «Netzbezug».",
+            "main": "Der Zähler, dessen Stand gilt, z. B. der Zähler des Energieversorgers.",
+            "backup": "Zählt, solange der Hauptzähler fehlt. Darf zurückgesetzt werden, z. B. täglich.",
+            "tariff": "Für einen Hauptzähler, der nur im HT oder nur im NT zählt: der Zuwachs des Ersatzzählers zählt nur dann, nach der Uhr des Netztarifs. Braucht den Bezugspreis."
+          },
+          "description": "Ein Hauptzähler (z. B. ein Lesegerät am Zähler des Energieversorgers) und ein Ersatzzähler (z. B. der Zähler des Wechselrichters). Solange der Hauptzähler nicht verfügbar ist, wird der Zuwachs des Ersatzzählers dazugezählt; ist er zurück, gilt wieder sein Stand. Der Wert geht nie zurück: hat der Ersatz mehr gezählt, bleibt er stehen, bis der Hauptzähler aufgeholt hat."
+        },
+        "reconfigure": {
+          "title": "Zähler mit Ersatz ändern",
+          "data": {
+            "name": "Name",
+            "main": "Hauptzähler",
+            "backup": "Ersatzzähler",
+            "tariff": "Tarif"
+          },
+          "data_description": {
+            "name": "Der Name des Sensors, z. B. «Netzbezug».",
+            "main": "Der Zähler, dessen Stand gilt, z. B. der Zähler des Energieversorgers.",
+            "backup": "Zählt, solange der Hauptzähler fehlt. Darf zurückgesetzt werden, z. B. täglich.",
+            "tariff": "Für einen Hauptzähler, der nur im HT oder nur im NT zählt: der Zuwachs des Ersatzzählers zählt nur dann, nach der Uhr des Netztarifs. Braucht den Bezugspreis."
+          }
+        }
+      },
+      "error": {
+        "same_meter": "Einen anderen Zähler als den Hauptzähler wählen.",
+        "no_consumption_price": "Zuerst unter Konfigurieren den Bezugspreis einschalten."
+      },
+      "abort": {
+        "reconfigure_successful": "Der Zähler wurde geändert."
+      }
     }
   },
   "selector": {
@@ -229,6 +294,13 @@
       "options": {
         "consumption": "Bezugspreis",
         "feed_in": "Rücklieferpreis"
+      }
+    },
+    "tariff": {
+      "options": {
+        "all": "Immer",
+        "high": "Hochtarif (HT)",
+        "low": "Niedertarif (NT)"
       }
     }
   }

@@ -36,16 +36,22 @@ from homeassistant.util.unit_conversion import EnergyConverter
 from . import RtbFeedInConfigEntry
 from .api import PortalError
 from .const import (
+    CONF_BACKUP,
     CONF_ENERGY_ENTITY,
     CONF_HKN,
+    CONF_MAIN,
     CONF_METER,
     CONF_PRICE,
     CONF_SUBTRACT,
+    CONF_TARIFF,
     DOMAIN,
     KEEP,
     PRICE_FEED_IN,
     SLOT,
+    SUBENTRY_FALLBACK,
     SUBENTRY_VALUE,
+    TARIFF_ALL,
+    TARIFF_HIGH,
 )
 from .coordinator import PriceCoordinator, TariffCoordinator, day_slots, slot_start
 
@@ -76,15 +82,26 @@ async def async_setup_entry(
     main = dr.async_get(hass).async_get_device_by_identifier(
         (DOMAIN, entry.entry_id), entry.entry_id
     )
+    main_id = main.id if main else None
     for subentry in entry.subentries.values():
+        sensor: SensorEntity
         if subentry.subentry_type == SUBENTRY_VALUE:
-            sensor = EnergyValueSensor(
-                coordinator, tariffs, hkn, subentry, main.id if main else None
-            )
-            async_add_entities(
-                [sensor],
-                config_subentry_id=subentry.subentry_id,
-            )
+            sensor = EnergyValueSensor(coordinator, tariffs, hkn, subentry, main_id)
+        elif subentry.subentry_type == SUBENTRY_FALLBACK:
+            sensor = FallbackMeterSensor(coordinator, tariffs, subentry, main_id)
+        else:
+            continue
+        async_add_entities([sensor], config_subentry_id=subentry.subentry_id)
+
+
+def subentry_device(subentry: ConfigSubentry, main_device: str | None) -> DeviceInfo:
+    """One device per subentry, named like it, linked to the main device."""
+    return DeviceInfo(
+        identifiers={(DOMAIN, subentry.subentry_id)},
+        name=subentry.title,
+        entry_type=DeviceEntryType.SERVICE,
+        **({"via_device_id": main_device} if main_device else {}),
+    )
 
 
 def spread(start: datetime, end: datetime) -> list[tuple[datetime, float]]:
@@ -292,16 +309,7 @@ class _QuarterValueSensor(_Base, SensorEntity, RestoreEntity):
         )
 
     def _kwh(self, state: State) -> float | None:
-        if state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
-            return None
-        try:
-            return EnergyConverter.convert(
-                float(state.state),
-                state.attributes.get("unit_of_measurement"),
-                UnitOfEnergy.KILO_WATT_HOUR,
-            )
-        except (ValueError, HomeAssistantError):
-            return None
+        return _kwh(state)
 
     def _totals(self) -> dict[str, Any]:
         unpriced = sum(self._pending.values())
@@ -443,15 +451,9 @@ class EnergyValueSensor(_QuarterValueSensor):
         self._setup(coordinator or prices, hkn, "energy_value")
         entry_id = prices.config_entry.entry_id
         self._attr_unique_id = f"{entry_id}_{subentry.subentry_id}"
-        # One device per subentry, named like the value; the sensor is its
-        # main feature, so it takes the device's name.
+        # The sensor is its device's main feature, so it takes the device's name.
         self._attr_name = None
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, subentry.subentry_id)},
-            name=subentry.title,
-            entry_type=DeviceEntryType.SERVICE,
-            **({"via_device_id": main_device} if main_device else {}),
-        )
+        self._attr_device_info = subentry_device(subentry, main_device)
         self._kind = kind
         self._tariffs = tariffs
         self._start(subentry.data[CONF_METER], subentry.data.get(CONF_SUBTRACT))
@@ -567,3 +569,172 @@ class ConsumptionPriceSensor(_Base, CoordinatorEntity[TariffCoordinator], Sensor
                     )
         attrs["prices"] = prices
         return attrs
+
+
+class FallbackMeterSensor(SensorEntity, RestoreEntity):
+    """A main meter that a backup meter stands in for while it is away.
+
+    While the main meter reports, this is its reading. While it is
+    unavailable, the backup's increases are added (with a tariff, only those
+    in HT or in NT by the grid tariff's clock). When the main meter is back,
+    its reading takes over again; if the backup counted more, the value
+    holds until the main meter catches up, so it never goes back.
+    """
+
+    _attr_has_entity_name = True
+    _attr_name = None
+    _attr_translation_key = "fallback_meter"
+    _attr_device_class = SensorDeviceClass.ENERGY
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+    _attr_suggested_display_precision = 3
+    _attr_should_poll = False
+
+    def __init__(
+        self,
+        prices: PriceCoordinator,
+        tariffs: TariffCoordinator | None,
+        subentry: ConfigSubentry,
+        main_device: str | None,
+    ) -> None:
+        """Set up the meter of one subentry."""
+        self._attr_unique_id = f"{prices.config_entry.entry_id}_{subentry.subentry_id}"
+        self._attr_device_info = subentry_device(subentry, main_device)
+        self._main = subentry.data[CONF_MAIN]
+        self._backup = subentry.data[CONF_BACKUP]
+        self._tariff = subentry.data.get(CONF_TARIFF, TARIFF_ALL)
+        self._tariffs = tariffs
+        self._tz = prices.tz
+        self._value: float | None = None
+        self._backup_last: float | None = None
+        self._away = False
+        self._from_backup = 0.0
+
+    async def async_added_to_hass(self) -> None:
+        """Restore the reading and follow both meters."""
+        await super().async_added_to_hass()
+        if (extra := await self.async_get_last_extra_data()) is not None:
+            data = extra.as_dict()
+            try:
+                if data.get("main") == self._main:
+                    self._value = data["value"]
+                    self._away = bool(data["away"])
+                    self._from_backup = float(data["from_backup"])
+                if data.get("backup") == self._backup:
+                    self._backup_last = data["backup_last"]
+            except (KeyError, TypeError, ValueError):
+                _LOGGER.warning("Could not restore %s", self.entity_id)
+        self.async_on_remove(
+            async_track_state_change_event(self.hass, [self._main], self._main_changed)
+        )
+        self.async_on_remove(
+            async_track_state_change_event(
+                self.hass, [self._backup], self._backup_changed
+            )
+        )
+        if (state := self.hass.states.get(self._main)) is not None:
+            self._take_main(state)
+        if self._backup_last is None and (state := self.hass.states.get(self._backup)):
+            self._backup_last = _kwh(state)
+
+    @property
+    def extra_restore_state_data(self) -> RestoredExtraData:
+        """What survives a restart."""
+        return RestoredExtraData(
+            {
+                "main": self._main,
+                "backup": self._backup,
+                "value": self._value,
+                "away": self._away,
+                "from_backup": self._from_backup,
+                "backup_last": self._backup_last,
+            }
+        )
+
+    def _take_main(self, state: State) -> None:
+        kwh = _kwh(state)
+        if kwh is None:
+            if not self._away:  # a new absence
+                self._away = True
+                self._from_backup = 0.0
+            return
+        self._away = False
+        value = self._value
+        # Follow the main meter, except a little below: that is the backup
+        # having counted more, or reading noise; hold until it catches up.
+        if value is None or kwh >= value or kwh < value * RESET_SHARE:
+            self._value = kwh
+
+    @callback
+    def _main_changed(self, event: Event[EventStateChangedData]) -> None:
+        if (new := event.data["new_state"]) is not None:
+            self._take_main(new)
+            self.async_write_ha_state()
+
+    @callback
+    def _backup_changed(self, event: Event[EventStateChangedData]) -> None:
+        new = event.data["new_state"]
+        if new is None or (kwh := _kwh(new)) is None:
+            return
+        last = self._backup_last
+        if last is not None and last * RESET_SHARE <= kwh < last:
+            return  # noise
+        self._backup_last = kwh
+        if last is None or kwh <= last:
+            return  # first reading, no change, or a reset
+        if not self._away or self._value is None or not self._counts_now(new):
+            return
+        self._value += kwh - last
+        self._from_backup += kwh - last
+        self.async_write_ha_state()
+
+    def _counts_now(self, state: State) -> bool:
+        """Whether the backup's increase counts for this meter's tariff."""
+        if self._tariff == TARIFF_ALL:
+            return True
+        if self._tariffs is None:
+            return False
+        local = state.last_updated.astimezone(self._tz)
+        tariff = self._tariffs.tariff(local.date())
+        if tariff is None:
+            return False
+        try:
+            high = tariff.high_tariff(local)
+        except PortalError:
+            return False
+        return high == (self._tariff == TARIFF_HIGH)
+
+    @property
+    def available(self) -> bool:
+        """Known once the main meter has been read."""
+        return self._value is not None
+
+    @property
+    def native_value(self) -> float | None:
+        """The reading in kWh."""
+        return None if self._value is None else round(self._value, 4)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """The meters and whether the backup stands in now."""
+        return {
+            "main": self._main,
+            "backup": self._backup,
+            "tariff": self._tariff,
+            "backup_active": self._away,
+            "from_backup": round(self._from_backup, 4),
+        }
+
+
+def _kwh(state: State) -> float | None:
+    """A meter reading in kWh, or None if it has none."""
+    if state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+        return None
+    try:
+        return EnergyConverter.convert(
+            float(state.state),
+            state.attributes.get("unit_of_measurement"),
+            UnitOfEnergy.KILO_WATT_HOUR,
+        )
+    except (ValueError, HomeAssistantError):
+        return None

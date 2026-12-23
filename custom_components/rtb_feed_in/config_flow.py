@@ -26,15 +26,18 @@ from .api import PortalError, TokenError, embed_url, fetch_api_prices, fetch_pri
 from .const import (
     API_URL,
     CONF_API_TOKEN,
+    CONF_BACKUP,
     CONF_CONSUMPTION,
     CONF_ENERGY_ENTITY,
     CONF_ENERGY_TARIFF,
     CONF_GRID_TARIFF,
     CONF_HKN,
+    CONF_MAIN,
     CONF_METER,
     CONF_MUNICIPALITY,
     CONF_PRICE,
     CONF_SUBTRACT,
+    CONF_TARIFF,
     CONF_URL,
     CONF_VAT,
     DEFAULT_ENERGY_TARIFF,
@@ -45,7 +48,11 @@ from .const import (
     METERING_CODES,
     PRICE_CONSUMPTION,
     PRICE_FEED_IN,
+    SUBENTRY_FALLBACK,
     SUBENTRY_VALUE,
+    TARIFF_ALL,
+    TARIFF_HIGH,
+    TARIFF_LOW,
     TARIFF_PAGE,
     TIME_ZONE,
 )
@@ -147,8 +154,8 @@ class RtbFeedInConfigFlow(ConfigFlow, domain=DOMAIN):
     def async_get_supported_subentry_types(
         cls, config_entry: ConfigEntry
     ) -> dict[str, type[ConfigSubentryFlow]]:
-        """Energy values are subentries."""
-        return {SUBENTRY_VALUE: EnergyValueFlow}
+        """Energy values and meters with fallback are subentries."""
+        return {SUBENTRY_VALUE: EnergyValueFlow, SUBENTRY_FALLBACK: FallbackMeterFlow}
 
     @staticmethod
     @callback
@@ -320,6 +327,68 @@ class EnergyValueFlow(ConfigSubentryFlow):
                     selector.SelectSelectorConfig(
                         options=[PRICE_CONSUMPTION, PRICE_FEED_IN],
                         translation_key=CONF_PRICE,
+                    )
+                ),
+            }
+        )
+        return self.async_show_form(step_id=step, data_schema=schema, errors=errors)
+
+
+class FallbackMeterFlow(ConfigSubentryFlow):
+    """Add or change a meter with fallback: a main meter and a backup."""
+
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Name, main meter, backup meter and tariff."""
+        return await self._form("user", user_input, {})
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Change a meter with fallback."""
+        subentry = self._get_reconfigure_subentry()
+        current = {CONF_NAME: subentry.title, **subentry.data}
+        return await self._form("reconfigure", user_input, current)
+
+    async def _form(
+        self, step: str, user_input: dict[str, Any] | None, current: dict[str, Any]
+    ) -> SubentryFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            data = dict(user_input)
+            entry = self._get_entry()
+            if data[CONF_BACKUP] == data[CONF_MAIN]:
+                errors[CONF_BACKUP] = "same_meter"
+            consumption = entry.options.get(CONF_CONSUMPTION)
+            if data[CONF_TARIFF] != TARIFF_ALL and not consumption:
+                errors[CONF_TARIFF] = "no_consumption_price"
+            if not errors:
+                title = data.pop(CONF_NAME).strip()
+                if step == "user":
+                    return self.async_create_entry(title=title, data=data)
+                return self.async_update_and_abort(
+                    entry, self._get_reconfigure_subentry(), title=title, data=data
+                )
+            current = user_input
+
+        def meter(key: str) -> vol.Required:
+            value = current.get(key)
+            return vol.Required(
+                key, description={"suggested_value": value} if value else None
+            )
+
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_NAME, default=current.get(CONF_NAME, "")): str,
+                meter(CONF_MAIN): _energy_meter(),
+                meter(CONF_BACKUP): _energy_meter(),
+                vol.Required(
+                    CONF_TARIFF, default=current.get(CONF_TARIFF, TARIFF_ALL)
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=[TARIFF_ALL, TARIFF_HIGH, TARIFF_LOW],
+                        translation_key=CONF_TARIFF,
                     )
                 ),
             }

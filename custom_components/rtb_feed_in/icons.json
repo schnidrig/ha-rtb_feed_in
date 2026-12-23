@@ -12,6 +12,9 @@
       },
       "energy_value": {
         "default": "mdi:cash-plus"
+      },
+      "fallback_meter": {
+        "default": "mdi:meter-electric"
       }
     }
   }

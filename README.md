@@ -90,6 +90,23 @@ The sensor is in CHF and starts from zero each quarter. Its attributes give the 
 `average_price`, and `previous_quarter` with the last quarter's totals, so you can still read them after the quarter
 has ended. The feed-in compensation sensor keeps `previous_quarter` too.
 
+## Meters with fallback
+
+A meter reader on the utility's meter gives the numbers the utility bills, but it may drop off the network now and
+then; the inverter's counters are always there but differ a little. A **meter with fallback** combines them:
+Settings → Devices & services → **RTB Feed-in Tariff** → **Add meter with fallback**.
+
+- **Main meter**: the one whose readings count, e.g. the reader on the utility's meter.
+- **Backup meter**: counts while the main meter is unavailable, e.g. the inverter's grid counter. It may reset daily.
+- **Tariff**: for a main meter that counts only in the high or only in the low tariff (HT/NT registers), the backup's
+  increases count only in that tariff, by the clock of the grid tariff (needs *Consumption price*).
+
+The sensor (kWh, total increasing) shows the main meter's reading. While the main meter is away it adds the backup's
+increases; when the main meter is back, its reading takes over again. It never goes back: if the backup counted more,
+the value holds until the main meter catches up. Use it in place of the main meter in the Energy dashboard, as the
+feed-in meter and in energy values. Attributes: `backup_active`, and `from_backup` (kWh the backup added during the
+current or last absence).
+
 ## Install
 
 **HACS:** HACS → ⋮ → Custom repositories → `https://github.com/schnidrig/ha-rtb_feed_in`, type *Integration*.

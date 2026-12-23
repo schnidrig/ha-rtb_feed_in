@@ -172,6 +172,25 @@
             "name": "Last quarter"
           }
         }
+      },
+      "fallback_meter": {
+        "state_attributes": {
+          "main": {
+            "name": "Main meter"
+          },
+          "backup": {
+            "name": "Backup meter"
+          },
+          "tariff": {
+            "name": "Tariff"
+          },
+          "backup_active": {
+            "name": "Backup standing in"
+          },
+          "from_backup": {
+            "name": "From the backup"
+          }
+        }
       }
     }
   },
@@ -222,6 +241,52 @@
       "abort": {
         "reconfigure_successful": "The energy value was changed."
       }
+    },
+    "fallback_meter": {
+      "entry_type": "Meter with fallback",
+      "initiate_flow": {
+        "user": "Add meter with fallback"
+      },
+      "step": {
+        "user": {
+          "title": "Meter with fallback",
+          "data": {
+            "name": "Name",
+            "main": "Main meter",
+            "backup": "Backup meter",
+            "tariff": "Tariff"
+          },
+          "data_description": {
+            "name": "The sensor's name, e.g. “Grid import”.",
+            "main": "The meter whose readings count, e.g. the utility's meter.",
+            "backup": "Counts while the main meter is away. It may reset, e.g. daily.",
+            "tariff": "For a main meter that counts only in HT or only in NT: the backup's increases count only then, by the grid tariff's clock. Needs the consumption price."
+          },
+          "description": "A main meter (e.g. a reader on the utility's meter) and a backup meter (e.g. the inverter's counter). While the main meter is unavailable, the backup's increases are added; when it is back, its reading takes over again. The value never goes back: if the backup counted more, it holds until the main meter catches up."
+        },
+        "reconfigure": {
+          "title": "Change meter with fallback",
+          "data": {
+            "name": "Name",
+            "main": "Main meter",
+            "backup": "Backup meter",
+            "tariff": "Tariff"
+          },
+          "data_description": {
+            "name": "The sensor's name, e.g. “Grid import”.",
+            "main": "The meter whose readings count, e.g. the utility's meter.",
+            "backup": "Counts while the main meter is away. It may reset, e.g. daily.",
+            "tariff": "For a main meter that counts only in HT or only in NT: the backup's increases count only then, by the grid tariff's clock. Needs the consumption price."
+          }
+        }
+      },
+      "error": {
+        "same_meter": "Choose a different meter than the main meter.",
+        "no_consumption_price": "Turn on the consumption price under Configure first."
+      },
+      "abort": {
+        "reconfigure_successful": "The meter was changed."
+      }
     }
   },
   "selector": {
@@ -229,6 +294,13 @@
       "options": {
         "consumption": "Consumption price",
         "feed_in": "Feed-in price"
+      }
+    },
+    "tariff": {
+      "options": {
+        "all": "All the time",
+        "high": "High tariff (HT)",
+        "low": "Low tariff (NT)"
       }
     }
   }
